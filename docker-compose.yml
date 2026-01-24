@@ -1,0 +1,110 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: orders_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - orders_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d orders_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"   # AMQP protocol port
+      - "15672:15672" # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: user
+      RABBITMQ_DEFAULT_PASS: password
+    networks:
+      - orders_network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  backend-api:
+    build:
+      context: ./backend-api
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=postgres://user:password@postgres:5432/orders_db
+      - RABBITMQ_URL=amqp://user:password@rabbitmq:5672
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - orders_network
+    volumes:
+      - ./backend-api:/app
+      - /app/node_modules
+      - /app/dist
+
+  fulfillment-worker:
+    build:
+      context: ./fulfillment-worker
+      dockerfile: Dockerfile
+    environment:
+      - RABBITMQ_URL=amqp://user:password@rabbitmq:5672
+      - LOGISTICS_SERVICE_URL=http://mock-logistics:3001
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - orders_network
+    volumes:
+      - ./fulfillment-worker:/app
+      - /app/node_modules
+      - /app/dist
+
+  mock-logistics:
+    build:
+      context: ./mock-logistics
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    networks:
+      - orders_network
+    volumes:
+      - ./mock-logistics:/app
+      - /app/node_modules
+      - /app/dist
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:3000
+    networks:
+      - orders_network
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    stdin_open: true # For interactive mode
+    tty: true
+
+networks:
+  orders_network:
+    driver: bridge
+
+volumes:
+  postgres_data:

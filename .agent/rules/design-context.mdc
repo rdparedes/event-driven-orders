@@ -1,0 +1,62 @@
+# Project Design Rules
+
+## Project Intent
+This project exists to explore **reliable, failure-aware backend architecture** through a concrete e-commerce–style system.
+
+The goal is not completeness or scale, but **correctness under failure**.
+
+---
+
+## Core Design Principles
+
+### Failure is the default
+All components must assume:
+- Retries happen
+- Messages can be duplicated
+- Third-party services are unreliable
+- State transitions may be partial
+
+Designs should prioritize **recovery** over prevention.
+
+---
+
+### Asynchronous by default
+- User-facing flows may be synchronous
+- Side effects (payments, fulfillment, notifications) are asynchronous
+- Eventual consistency is acceptable and expected
+
+Blocking on external systems is discouraged.
+
+---
+
+### Explicit state transitions
+- Orders have explicit states
+- State changes are persisted before side effects
+- No “implicit” progress via in-memory logic
+
+If a state change cannot be recovered after a crash, it is a design bug.
+
+---
+
+### Patterns are tools, not goals
+Patterns (idempotency, outbox, saga, etc.) are:
+- Introduced only when needed
+- Justified by a concrete failure mode
+- Evaluated by their tradeoffs, not their popularity
+
+---
+
+## Non-Goals
+
+- Perfect UX
+- Exactly-once semantics
+- Vendor-specific optimizations
+- Overengineering for scale
+
+---
+
+## Preferred Framing
+When reasoning or explaining:
+- Describe data flow and state ownership
+- Name patterns only when they materially affect behavior
+- Favor “what happens when X fails” over “how it works normally”
