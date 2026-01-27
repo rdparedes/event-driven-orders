@@ -158,6 +158,10 @@ strong {
   width: 100%;
 }
 
+.success-message.duplicate {
+  color: var(--danger);
+}
+
 .error-message {
   color: var(--danger);
 }

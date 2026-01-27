@@ -73,6 +73,7 @@ services:
       context: ./fulfillment-worker
       dockerfile: Dockerfile
     environment:
+      - DATABASE_URL=postgres://user:password@postgres:5432/orders_db
       - RABBITMQ_URL=amqp://user:password@rabbitmq:5672
       - LOGISTICS_SERVICE_URL=http://mock-logistics:3001
     depends_on:
