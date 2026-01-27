@@ -3,6 +3,7 @@ import cors from 'cors';
 import { db } from './db';
 import { NewOrder, orders } from './db/schema';
 import { connectRabbitMQ, getChannel } from './rabbitmq';
+import { eq } from 'drizzle-orm';
 
 const app = express();
 app.use(cors());
@@ -10,19 +11,52 @@ app.use(express.json());
 
 const PORT = 3000;
 
+/**
+ * Listens for order confirmations from RabbitMQ and updates the order status in the database.
+ */
+async function listenForOrderConfirmations() {
+  getChannel()?.assertQueue('order_confirmation', { durable: true });
+  getChannel()?.consume('order_confirmation', async (msg) => {
+    if (!msg) {
+      console.error('Received null message');
+      return;
+    }
+    try {
+      const orderId = JSON.parse(msg.content.toString()).orderId;
+
+      const result = await db.update(orders).set({ status: 'confirmed' }).where(eq(orders.id, orderId)).returning();
+      console.log(`✅ Order ${result[0].id} confirmed`);
+
+      getChannel()?.ack(msg);
+    } catch (error) {
+      console.error('Error confirming order:', error);
+      getChannel()?.nack(msg, false, true);
+    }
+  });
+}
+
 app.post('/orders', async (req, res) => {
   try {
-    // 3. Publish 'OrderCreated' event to RabbitMQ
-
+    // Parse and validate request body
     const requestBody = req.body;
     const newOrder: NewOrder = {
       ...requestBody,
       createdAt: requestBody.createdAt ? new Date(requestBody.createdAt) : undefined,
       updatedAt: requestBody.updatedAt ? new Date(requestBody.updatedAt) : undefined,
     };
+
     console.debug('Received order request:', newOrder);
+
+    // Save order to database
     const result = await db.insert(orders).values(newOrder).returning();
     const orderId = result[0].id;
+    const { id, status, updatedAt, userId, ...queueOrderData } = result[0];
+
+    // Publish 'OrderCreated' event to RabbitMQ
+    getChannel()?.assertQueue('order_creation', { durable: true });
+    getChannel()?.sendToQueue('order_creation', Buffer.from(JSON.stringify({ orderId, ...queueOrderData })), {
+      persistent: true,
+    });
 
     res.json({ message: 'Order created successfully', orderId });
   } catch (error) {
@@ -38,6 +72,7 @@ app.get('/health', (req, res) => {
 const start = async () => {
   try {
     await connectRabbitMQ();
+    await listenForOrderConfirmations();
 
     app.listen(PORT, () => {
       console.log(`Backend API running on http://localhost:${PORT}`);
