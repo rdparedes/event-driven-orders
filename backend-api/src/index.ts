@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { db } from './db';
-import { orders } from './db/schema';
+import { NewOrder, orders } from './db/schema';
 import { connectRabbitMQ, getChannel } from './rabbitmq';
 
 const app = express();
@@ -12,13 +12,19 @@ const PORT = 3000;
 
 app.post('/orders', async (req, res) => {
   try {
-    // TODO: Implement Order Creation
-    // 1. Validate request body
-    // 2. Save order to database (Drizzle)
     // 3. Publish 'OrderCreated' event to RabbitMQ
 
-    console.log('Received order request:', req.body);
-    res.json({ message: 'Order creation not implemented yet', orderId: 'STUB_ID' });
+    const requestBody = req.body;
+    const newOrder: NewOrder = {
+      ...requestBody,
+      createdAt: requestBody.createdAt ? new Date(requestBody.createdAt) : undefined,
+      updatedAt: requestBody.updatedAt ? new Date(requestBody.updatedAt) : undefined,
+    };
+    console.debug('Received order request:', newOrder);
+    const result = await db.insert(orders).values(newOrder).returning();
+    const orderId = result[0].id;
+
+    res.json({ message: 'Order created successfully', orderId });
   } catch (error) {
     console.error('Error creating order:', error);
     res.status(500).json({ error: 'Failed to create order' });
@@ -31,8 +37,7 @@ app.get('/health', (req, res) => {
 
 const start = async () => {
   try {
-    // TODO: Connect to RabbitMQ here
-    // await connectRabbitMQ();
+    await connectRabbitMQ();
 
     app.listen(PORT, () => {
       console.log(`Backend API running on http://localhost:${PORT}`);

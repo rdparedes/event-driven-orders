@@ -1,12 +1,15 @@
-import amqp from 'amqplib';
+import amqp, { credentials } from 'amqplib';
 
-// TODO: Implement RabbitMQ connection logic
-// The goal is to export a connected channel that other parts of the app can use.
+let channel: amqp.Channel | null = null;
 
 export const connectRabbitMQ = async () => {
-  throw new Error('connectRabbitMQ not implemented');
+  const rabbitUrl = process.env.RABBITMQ_URL || 'amqp://user:password@rabbitmq:5672';
+  const connection = await amqp.connect(rabbitUrl);
+  channel = await connection.createChannel();
+
+  return channel;
 };
 
 export const getChannel = () => {
-  return null;
+  return channel;
 };
