@@ -2,7 +2,7 @@ import amqp from 'amqplib';
 import axios from 'axios';
 import { eq } from 'drizzle-orm';
 import { db } from './db';
-import { orders } from './db/schema';
+import orders, { OrderStatus } from './db/schema';
 
 const RABBITMQ_URL = process.env.RABBITMQ_URL || 'amqp://user:password@localhost:5672';
 const LOGISTICS_SERVICE_URL = process.env.LOGISTICS_SERVICE_URL || 'http://localhost:3001';
@@ -24,12 +24,15 @@ function processOrder(channel: amqp.Channel): (msg: amqp.ConsumeMessage | null) 
         return;
       }
 
-      if (dbOrder[0].status !== 'PENDING') {
+      if (dbOrder[0].status !== OrderStatus.PENDING) {
         console.log(
           `⚠️ Order ${order.orderId} already processed (Status: ${dbOrder[0].status}). Skipping side effects.`,
         );
         // Even if skipped, we notify and ack to clear the queue
-        channel.sendToQueue('order_confirmation', Buffer.from(JSON.stringify({ orderId: order.orderId })));
+        channel.sendToQueue(
+          'order_confirmation',
+          Buffer.from(JSON.stringify({ orderId: order.orderId })),
+        );
         channel.ack(msg);
         return;
       }
@@ -40,10 +43,15 @@ function processOrder(channel: amqp.Channel): (msg: amqp.ConsumeMessage | null) 
       if (response.status === 200) {
         console.log('✅ Order processed by logistics service');
 
-        channel.sendToQueue('order_confirmation', Buffer.from(JSON.stringify({ orderId: order.orderId })));
+        channel.sendToQueue(
+          'order_confirmation',
+          Buffer.from(JSON.stringify({ orderId: order.orderId })),
+        );
         channel.ack(msg);
       } else {
-        throw new Error(`Failed to process orderId ${order.orderId} with status ${response.status}`);
+        throw new Error(
+          `Failed to process orderId ${order.orderId} with status ${response.status}`,
+        );
       }
     } catch (error) {
       console.error('Error processing order:', error);
@@ -62,10 +70,44 @@ async function listenForOrderCreations() {
   channel.consume('order_creation', processOrder(channel));
 }
 
+/**
+ * Listens for order confirmations from RabbitMQ and updates the order status in the database.
+ */
+async function listenForOrderConfirmations() {
+  const connection = await amqp.connect(RABBITMQ_URL);
+  const channel = await connection.createChannel();
+
+  channel.assertQueue('order_confirmation', { durable: true });
+  channel.consume('order_confirmation', async (msg) => {
+    if (!msg) {
+      console.error('Received null message');
+      return;
+    }
+    try {
+      const orderId = JSON.parse(msg.content.toString()).orderId;
+
+      const result = await db
+        .update(orders)
+        .set({ status: OrderStatus.CONFIRMED })
+        .where(eq(orders.id, orderId))
+        .returning();
+
+      console.log(`✅ Order ${result[0].id} confirmed`);
+
+      channel.ack(msg);
+    } catch (error) {
+      console.error('Error confirming order:', error);
+      channel.nack(msg, false, true);
+    }
+  });
+}
+
 const start = async () => {
   try {
     console.log('Fulfillment Worker Starting...');
+    // TODO: Handle retry when RabbitMQ connection fails
     await listenForOrderCreations();
+    await listenForOrderConfirmations();
   } catch (err) {
     console.error(err);
   }
