@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from './db';
 import { ordersOutbox, OrdersOutboxStatus } from './db/schema';
-import { getChannel } from './rabbitmq';
+import { getChannel } from '@edo/common';
 
 async function pollOutbox() {
   try {

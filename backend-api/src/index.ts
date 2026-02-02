@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { db } from './db';
 import { NewOrder, orders, ordersOutbox, OrdersOutboxStatus } from './db/schema';
-import { connectRabbitMQ } from './rabbitmq';
+import { connectRabbitMQ } from '@edo/common';
 import { eq } from 'drizzle-orm';
 import { pollOrdersOutbox } from './poll-orders-outbox';
 

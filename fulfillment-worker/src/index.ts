@@ -1,4 +1,5 @@
-import amqp from 'amqplib';
+import { connectRabbitMQ } from '@edo/common';
+import type { Channel, ConsumeMessage } from 'amqplib';
 import axios from 'axios';
 import { eq } from 'drizzle-orm';
 import { db } from './db';
@@ -7,7 +8,7 @@ import orders, { OrderStatus } from './db/schema';
 const RABBITMQ_URL = process.env.RABBITMQ_URL || 'amqp://user:password@localhost:5672';
 const LOGISTICS_SERVICE_URL = process.env.LOGISTICS_SERVICE_URL || 'http://localhost:3001';
 
-function processOrder(channel: amqp.Channel): (msg: amqp.ConsumeMessage | null) => void {
+function processOrder(channel: Channel): (msg: ConsumeMessage | null) => void {
   return async (msg) => {
     if (!msg) return;
 
@@ -61,8 +62,8 @@ function processOrder(channel: amqp.Channel): (msg: amqp.ConsumeMessage | null) 
 }
 
 async function listenForOrderCreations() {
-  const connection = await amqp.connect(RABBITMQ_URL);
-  const channel = await connection.createChannel();
+  const channel = await connectRabbitMQ(RABBITMQ_URL);
+  if (!channel) return;
 
   channel.assertQueue('order_creation', { durable: true });
   channel.assertQueue('order_confirmation', { durable: true });
@@ -74,8 +75,8 @@ async function listenForOrderCreations() {
  * Listens for order confirmations from RabbitMQ and updates the order status in the database.
  */
 async function listenForOrderConfirmations() {
-  const connection = await amqp.connect(RABBITMQ_URL);
-  const channel = await connection.createChannel();
+  const channel = await connectRabbitMQ(RABBITMQ_URL);
+  if (!channel) return;
 
   channel.assertQueue('order_confirmation', { durable: true });
   channel.consume('order_confirmation', async (msg) => {
@@ -92,7 +93,11 @@ async function listenForOrderConfirmations() {
         .where(eq(orders.id, orderId))
         .returning();
 
-      console.log(`✅ Order ${result[0].id} confirmed`);
+      if (result.length > 0) {
+        console.log(`✅ Order ${result[0].id} confirmed`);
+      } else {
+        console.warn(`⚠️ Order ${orderId} confirmed but not found in DB`);
+      }
 
       channel.ack(msg);
     } catch (error) {

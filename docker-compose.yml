@@ -48,8 +48,8 @@ services:
 
   backend-api:
     build:
-      context: ./backend-api
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend-api/Dockerfile
     ports:
       - "3000:3000"
     environment:
@@ -63,15 +63,16 @@ services:
     networks:
       - orders_network
     volumes:
-      - ./backend-api:/app
-      - /app/node_modules
-      - /app/dist
+      - ./backend-api:/app/backend-api
+      - ./common:/app/common
+      - /app/backend-api/node_modules
+      - /app/common/node_modules
     command: npm run dev
 
   fulfillment-worker:
     build:
-      context: ./fulfillment-worker
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: fulfillment-worker/Dockerfile
     environment:
       - DATABASE_URL=postgres://user:password@postgres:5432/orders_db
       - RABBITMQ_URL=amqp://user:password@rabbitmq:5672
@@ -82,9 +83,10 @@ services:
     networks:
       - orders_network
     volumes:
-      - ./fulfillment-worker:/app
-      - /app/node_modules
-      - /app/dist
+      - ./fulfillment-worker:/app/fulfillment-worker
+      - ./common:/app/common
+      - /app/fulfillment-worker/node_modules
+      - /app/common/node_modules
     command: npm run dev
 
   mock-logistics:
