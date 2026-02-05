@@ -13,7 +13,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "@edo/common": "file:../common",
+    "@edo/common": "1.0.0",
     "amqplib": "^0.10.9",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",

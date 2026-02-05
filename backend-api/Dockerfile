@@ -1,18 +1,19 @@
-FROM node:22.12-alpine
+FROM node:22.12-alpine AS pruner
 WORKDIR /app
+COPY . .
+RUN npx turbo prune --scope=backend-api --docker
 
-# Copy common first to leverage cache
-COPY common /app/common
-WORKDIR /app/common
-RUN npm install
-RUN npm run build
+FROM node:22.12-alpine AS builder
+WORKDIR /app
+COPY --from=pruner /app/out/json/ ./
+RUN npm ci
+COPY --from=pruner /app/out/full/ ./
+RUN npm run -w common build
+RUN npm run -w backend-api build
 
-# Copy backend-api
-COPY backend-api /app/backend-api
+FROM node:22.12-alpine AS runner
+WORKDIR /app
+COPY --from=builder /app /app
 WORKDIR /app/backend-api
-RUN npm install
-# We don't necessarily need to build if we run dev, but good for production check
-RUN npm run build
-
 EXPOSE 3000
 CMD ["npm", "run", "dev"]

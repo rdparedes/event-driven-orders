@@ -7,11 +7,14 @@
     "build": "tsc"
   },
   "dependencies": {
-    "amqplib": "^0.10.9",
+    "amqplib": "^0.10.9"
+  },
+  "peerDependencies": {
     "drizzle-orm": "^0.45.1"
   },
   "devDependencies": {
     "@types/amqplib": "^0.10.8",
+    "drizzle-orm": "^0.45.1",
     "typescript": "^5.9.3"
   }
 }

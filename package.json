@@ -1,0 +1,19 @@
+{
+  "name": "event-driven-orders",
+  "private": true,
+  "packageManager": "npm@10.9.0",
+  "workspaces": [
+    "common",
+    "backend-api",
+    "fulfillment-worker",
+    "frontend",
+    "mock-logistics"
+  ],
+  "scripts": {
+    "build": "npm run -ws build",
+    "dev": "npm run -ws dev"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0"
+  }
+}

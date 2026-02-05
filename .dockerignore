@@ -1,0 +1,10 @@
+node_modules
+**/node_modules
+**/dist
+**/.turbo
+.git
+.gitignore
+npm-debug.log
+.gitlab-ci.yml
+.github
+.vscode

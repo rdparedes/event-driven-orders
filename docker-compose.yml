@@ -50,6 +50,7 @@ services:
     build:
       context: .
       dockerfile: backend-api/Dockerfile
+    working_dir: /app
     ports:
       - "3000:3000"
     environment:
@@ -63,16 +64,15 @@ services:
     networks:
       - orders_network
     volumes:
-      - ./backend-api:/app/backend-api
-      - ./common:/app/common
-      - /app/backend-api/node_modules
-      - /app/common/node_modules
-    command: npm run dev
+      - ./:/app
+      - /app/node_modules
+    command: sh -c "npm run -w common build && npm run -w backend-api dev"
 
   fulfillment-worker:
     build:
       context: .
       dockerfile: fulfillment-worker/Dockerfile
+    working_dir: /app
     environment:
       - DATABASE_URL=postgres://user:password@postgres:5432/orders_db
       - RABBITMQ_URL=amqp://user:password@rabbitmq:5672
@@ -83,30 +83,29 @@ services:
     networks:
       - orders_network
     volumes:
-      - ./fulfillment-worker:/app/fulfillment-worker
-      - ./common:/app/common
-      - /app/fulfillment-worker/node_modules
-      - /app/common/node_modules
-    command: npm run dev
+      - ./:/app
+      - /app/node_modules
+    command: sh -c "npm run -w common build && npm run -w fulfillment-worker dev"
 
   mock-logistics:
     build:
-      context: ./mock-logistics
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: mock-logistics/Dockerfile
+    working_dir: /app
     ports:
       - "3001:3001"
     networks:
       - orders_network
     volumes:
-      - ./mock-logistics:/app
+      - ./:/app
       - /app/node_modules
-      - /app/dist
-    command: npm run dev
+    command: npm run -w mock-logistics dev
 
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontend/Dockerfile
+    working_dir: /app
     ports:
       - "5173:5173"
     environment:
@@ -114,9 +113,9 @@ services:
     networks:
       - orders_network
     volumes:
-      - ./frontend:/app
+      - ./:/app
       - /app/node_modules
-    command: npm run dev -- --host
+    command: sh -c "npm install -w ./frontend --no-package-lock && npm run -w ./frontend dev -- --host"
     stdin_open: true # For interactive mode
     tty: true
 

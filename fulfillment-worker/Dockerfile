@@ -1,16 +1,18 @@
-FROM node:22.12-alpine
+FROM node:22.12-alpine AS pruner
 WORKDIR /app
+COPY . .
+RUN npx turbo prune --scope=fulfillment-worker --docker
 
-# Copy common first
-COPY common /app/common
-WORKDIR /app/common
-RUN npm install
-RUN npm run build
+FROM node:22.12-alpine AS builder
+WORKDIR /app
+COPY --from=pruner /app/out/json/ ./
+RUN npm ci
+COPY --from=pruner /app/out/full/ ./
+RUN npm run -w common build
+RUN npm run -w fulfillment-worker build
 
-# Copy fulfillment-worker
-COPY fulfillment-worker /app/fulfillment-worker
+FROM node:22.12-alpine AS runner
+WORKDIR /app
+COPY --from=builder /app /app
 WORKDIR /app/fulfillment-worker
-RUN npm install
-RUN npm run build
-
 CMD ["npm", "run", "dev"]
